@@ -13,7 +13,8 @@
       "hcef_not_support": "This device does not support HCE-F. Please try again with another device.",
       "nfc_off": "NFC is off. Turn on NFC, then tap the card.",
       "reader_busy": "Move the phone away from the reader and try again.",
-      "card_remove": "Do you want to remove the card \"{{cardName}}\"?"
+      "card_remove": "Do you want to remove the card \"{{cardName}}\"?",
+      "invalid_clipboard_card_number": "The clipboard does not contain a valid card number. Tap the card number in the original eAMEMu app to copy it, then try again."
     },
     "button": {
       "confirm": "Confirm",
@@ -37,6 +38,7 @@
     "card_name": "Card Name",
     "card_number": "Card Number",
     "change_card_number": "Change card number",
+    "paste_card_number": "Paste copied number",
     "save": "Save"
   }
 }

@@ -13,7 +13,8 @@
       "hcef_not_support": "이 기기는 HCE-F를 지원하지 않습니다. 다른 기기로 다시 시도해 주세요.",
       "nfc_off": "NFC가 꺼져 있습니다. NFC를 켠 뒤 카드를 터치해 주세요.",
       "reader_busy": "리더기에서 휴대폰을 뗀 뒤 다시 시도해 주세요.",
-      "card_remove": "\"{{cardName}}\" 카드를 삭제하시겠습니까?"
+      "card_remove": "\"{{cardName}}\" 카드를 삭제하시겠습니까?",
+      "invalid_clipboard_card_number": "클립보드에 올바른 카드 번호가 없습니다. 기존 eAMEMu 앱에서 카드 번호를 눌러 복사한 뒤 다시 시도해 주세요."
     },
     "button": {
       "confirm": "확인",
@@ -37,6 +38,7 @@
     "card_name": "카드 이름",
     "card_number": "카드 번호",
     "change_card_number": "카드 번호 변경",
+    "paste_card_number": "복사한 번호 붙여넣기",
     "save": "저장"
   }
 }

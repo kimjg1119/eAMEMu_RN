@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
   View,
   Text,
   ScrollView,
@@ -15,6 +16,8 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { Shadow } from 'react-native-shadow-2';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import styled from 'styled-components/native';
+import Clipboard from '@react-native-clipboard/clipboard';
+import { FontAwesome5 } from '@react-native-vector-icons/fontawesome5/static';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CardConv from '../modules/CardConv';
@@ -82,6 +85,31 @@ const ButtonContainer = styled.TouchableOpacity`
 const ButtonText = styled.Text`
   font-size: 16px;
   color: ${props => props.theme.colors.white};
+`;
+
+const OutlinedButtonContainer = styled.TouchableOpacity`
+  height: 48px;
+  margin-top: 12px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  border-width: 1px;
+  border-color: ${props => props.theme.colors.primary};
+  border-radius: 8px;
+`;
+
+const OutlinedButtonText = styled.Text`
+  font-size: 16px;
+  color: ${props => props.theme.colors.primary};
+`;
+
+const PasteIcon = styled(FontAwesome5).attrs({
+  name: 'clipboard',
+  iconStyle: 'regular',
+})`
+  color: ${props => props.theme.colors.primary};
+  font-size: 16px;
+  margin-right: 8px;
 `;
 
 type ButtonProps = {
@@ -180,6 +208,20 @@ const CardEditScreen = (props: CardAddScreenProps | CardEditScreenProps) => {
     setCardNumber(generateRandomCardNumber());
   }, []);
 
+  // Lets a card from the original eAMEMu app be brought over by copying its number there.
+  const pasteCardNumber = useCallback(async () => {
+    try {
+      const text = await Clipboard.getString();
+      setCardNumber(await CardConv.convertKonamiID(text));
+    } catch {
+      Alert.alert(
+        t('alert.title.error'),
+        t('alert.body.invalid_clipboard_card_number'),
+        [{ text: t('alert.button.confirm') }],
+      );
+    }
+  }, [t]);
+
   const queryClient = useQueryClient();
   const addMutation = useMutation({
     mutationFn: (card: Card) => {
@@ -262,6 +304,12 @@ const CardEditScreen = (props: CardAddScreenProps | CardEditScreenProps) => {
             disabled={!uid.isSuccess}
             text={t('card_edit.change_card_number')}
           />
+          <OutlinedButtonContainer onPress={pasteCardNumber}>
+            <PasteIcon />
+            <OutlinedButtonText>
+              {t('card_edit.paste_card_number')}
+            </OutlinedButtonText>
+          </OutlinedButtonContainer>
         </View>
 
         <Button

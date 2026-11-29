@@ -74,7 +74,8 @@ def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 /**
  * Release signing credentials live in android/keystore.properties, which is not committed.
- * Without that file, every build type falls back to the debug keystore.
+ * Without that file, debug builds use the debug keystore and release builds are left unsigned,
+ * so a release can never be signed with the wrong key by accident.
  */
 def keystorePropertiesFile = rootProject.file("keystore.properties")
 def keystoreProperties = new Properties()
@@ -116,7 +117,7 @@ android {
             signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
         }
         release {
-            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : null
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

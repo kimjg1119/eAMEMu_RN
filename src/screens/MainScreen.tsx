@@ -80,13 +80,23 @@ const CardList = (props: { cards: Card[] }) => {
         } else {
           await Hcef.enableService(card.sid);
         }
-      } catch {
-        // A failed enable leaves every card off, which the UI already shows.
+      } catch (e) {
+        // The UI follows the native state, so only explain why nothing changed.
+        const code = (e as { code?: string }).code;
+        if (code === 'NFC_OFF') {
+          Alert.alert(t('alert.title.error'), t('alert.body.nfc_off'), [
+            { text: t('alert.button.confirm') },
+          ]);
+        } else if (code === 'BUSY') {
+          Alert.alert(t('alert.title.error'), t('alert.body.reader_busy'), [
+            { text: t('alert.button.confirm') },
+          ]);
+        }
       } finally {
         toggling.current = false;
       }
     },
-    [cards, activeSid],
+    [t, cards, activeSid],
   );
 
   // Stop emulating a card that was deleted or whose number was changed.
@@ -179,36 +189,24 @@ const MainScreen = (props: MainScreenProps) => {
   const { navigation } = props;
   const insets = useSafeAreaInsets();
 
+  const { t } = useTranslation();
+
   // check native hcef module
   useEffect(() => {
     if (!Hcef.support) {
-      Alert.alert(
-        '오류',
-        '이 기기는 HCE-F를 지원하지 않습니다. 다른 기기로 다시 시도해 주세요.',
-        [
-          {
-            text: '확인',
-          },
-        ],
-      );
-
+      Alert.alert(t('alert.title.error'), t('alert.body.hcef_not_support'), [
+        { text: t('alert.button.confirm') },
+      ]);
       return;
     }
 
     if (!Hcef.enabled) {
-      Alert.alert(
-        '오류',
-        'HCE-F 초기 설정에 실패했습니다.\n앱을 종료한 뒤, NFC를 활성화하고 다시 실행해 주세요.',
-        [
-          {
-            text: '확인',
-          },
-        ],
-      );
-
-      return;
+      // Cards work as soon as NFC is turned on; no restart is needed.
+      Alert.alert(t('alert.title.error'), t('alert.body.nfc_off'), [
+        { text: t('alert.button.confirm') },
+      ]);
     }
-  }, []);
+  }, [t]);
 
   // load card list from async storage
   const cardsQuery = useQuery({ queryKey: ['cards'], queryFn: getCards });

@@ -77,11 +77,14 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
             // If the host is already resumed, this posts onHostResume, which also removes a
             // registration left over from a crashed process or a JS reload.
             context.addLifecycleEventListener(this);
+            // The NFC service sends this broadcast from its own uid, not the system uid, so a
+            // non-exported receiver never gets it. Only the system can send this protected
+            // broadcast, so exporting the receiver is safe.
             ContextCompat.registerReceiver(
                     context,
                     nfcStateReceiver,
                     new IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED),
-                    ContextCompat.RECEIVER_NOT_EXPORTED);
+                    ContextCompat.RECEIVER_EXPORTED);
         }
     }
 

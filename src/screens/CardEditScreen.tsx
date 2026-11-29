@@ -11,6 +11,7 @@ import {
   TouchableOpacityProps,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useHeaderHeight } from '@react-navigation/elements';
 import { Shadow } from 'react-native-shadow-2';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import styled from 'styled-components/native';
@@ -144,6 +145,7 @@ type CardEditScreenProps = NativeStackScreenProps<RootStackParams, 'Edit'>;
 const CardEditScreen = (props: CardAddScreenProps | CardEditScreenProps) => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const initialData = props.route.params?.card ?? undefined;
 
   const [mode] = useState<'add' | 'edit'>(() => {
@@ -219,7 +221,9 @@ const CardEditScreen = (props: CardAddScreenProps | CardEditScreenProps) => {
   ]);
 
   return (
-    <Container>
+    // Edge-to-edge stops adjustResize from shrinking the window, so the view has to make room
+    // for the keyboard itself. The offset accounts for the header above this screen.
+    <Container behavior="padding" keyboardVerticalOffset={headerHeight}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollView,

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Alert,
@@ -17,7 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import styled from 'styled-components/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Hcef from '../modules/Hcef';
+import Hcef, { useHcefActiveSid } from '../modules/Hcef';
 import CardView from '../components/Card';
 import { Card } from '../types';
 import { getCards, removeCard } from '../data/cards';
@@ -60,7 +60,8 @@ const CardList = (props: { cards: Card[] }) => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const cards = props.cards;
-  const [enabledCardIndex, setEnabledCardIndex] = useState<number | null>(null);
+  const activeSid = useHcefActiveSid();
+  const toggling = useRef(false);
 
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -68,17 +69,32 @@ const CardList = (props: { cards: Card[] }) => {
   const toggleHcef = useCallback(
     async (index: number) => {
       const card = cards[index];
-      if (enabledCardIndex === index) {
-        // disable
-        await Hcef.disableService();
-        setEnabledCardIndex(null);
-      } else {
-        await Hcef.enableService(card.sid);
-        setEnabledCardIndex(index);
+      if (card === undefined || toggling.current) {
+        return;
+      }
+      // The native module reports the resulting state through useHcefActiveSid.
+      toggling.current = true;
+      try {
+        if (card.sid === activeSid) {
+          await Hcef.disableService();
+        } else {
+          await Hcef.enableService(card.sid);
+        }
+      } catch {
+        // A failed enable leaves every card off, which the UI already shows.
+      } finally {
+        toggling.current = false;
       }
     },
-    [cards, enabledCardIndex],
+    [cards, activeSid],
   );
+
+  // Stop emulating a card that was deleted or whose number was changed.
+  useEffect(() => {
+    if (activeSid !== null && !cards.some(card => card.sid === activeSid)) {
+      Hcef.disableService();
+    }
+  }, [cards, activeSid]);
 
   const queryClient = useQueryClient();
   const deleteMutation = useMutation({
@@ -137,7 +153,7 @@ const CardList = (props: { cards: Card[] }) => {
             onEdit={onEdit}
             onDelete={onDelete}
             mainText={
-              card.index === enabledCardIndex
+              card.item.sid === activeSid
                 ? t('card.touch_to_deactivate')
                 : t('card.touch_to_activate')
             }

@@ -19,7 +19,6 @@ i18n
   .use(RNLanguageDetector)
   .init({
     resources,
-    compatibilityJSON: 'v3',
     fallbackLng: 'en',
     interpolation: {
       escapeValue: false,

@@ -6,9 +6,10 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import MainScreen from './src/screens/MainScreen';
 import { Card } from './src/types';
 import CardEditScreen from './src/screens/CardEditScreen';
-import { QueryClient, QueryClientProvider } from 'react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar, useColorScheme } from 'react-native';
 import { ThemeProvider } from 'styled-components/native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import LightTheme from './src/themes/lightTheme';
 import DarkTheme from './src/themes/darkTheme';
@@ -34,49 +35,51 @@ const App = () => {
   );
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider theme={theme}>
-        <NavigationContainer>
-          <StatusBar
-            backgroundColor={'transparent'}
-            barStyle={colorScheme === 'dark' ? 'light-content' : 'dark-content'}
-            translucent
-          />
-          <Stack.Navigator
-            screenOptions={{
-              headerStyle: {
-                backgroundColor: theme.colors.header,
-              },
-              headerTintColor: theme.colors.text,
-              headerTitleStyle: {
-                color: theme.colors.text,
-                fontWeight: 'bold',
-              },
-            }}
-          >
-            <Stack.Screen
-              name={'Main'}
-              component={MainScreen}
-              options={{
-                title: t('title.home'),
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider theme={theme}>
+          <NavigationContainer>
+            <StatusBar
+              barStyle={
+                colorScheme === 'dark' ? 'light-content' : 'dark-content'
+              }
+            />
+            <Stack.Navigator
+              screenOptions={{
+                headerStyle: {
+                  backgroundColor: theme.colors.header,
+                },
+                headerTintColor: theme.colors.text,
+                headerTitleStyle: {
+                  color: theme.colors.text,
+                  fontWeight: 'bold',
+                },
               }}
-            />
-            <Stack.Screen
-              name={'Add'}
-              component={CardEditScreen}
-              options={{
-                title: t('title.card_add'),
-              }}
-            />
-            <Stack.Screen
-              name={'Edit'}
-              component={CardEditScreen}
-              options={{ title: t('title.card_edit') }}
-            />
-          </Stack.Navigator>
-        </NavigationContainer>
-      </ThemeProvider>
-    </QueryClientProvider>
+            >
+              <Stack.Screen
+                name={'Main'}
+                component={MainScreen}
+                options={{
+                  title: t('title.home'),
+                }}
+              />
+              <Stack.Screen
+                name={'Add'}
+                component={CardEditScreen}
+                options={{
+                  title: t('title.card_add'),
+                }}
+              />
+              <Stack.Screen
+                name={'Edit'}
+                component={CardEditScreen}
+                options={{ title: t('title.card_edit') }}
+              />
+            </Stack.Navigator>
+          </NavigationContainer>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
 };
 

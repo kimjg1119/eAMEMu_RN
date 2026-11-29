@@ -33,17 +33,17 @@ object E {
 
     private fun a(arg3: Char): Byte {
         val v0: Byte
-        if (arg3.toInt() < 48 || arg3.toInt() > 57) {
-            if (arg3.toInt() >= 65 && arg3.toInt() <= 70) {
-                return (arg3.toInt() - 55).toByte()
+        if (arg3.code < 48 || arg3.code > 57) {
+            if (arg3.code >= 65 && arg3.code <= 70) {
+                return (arg3.code - 55).toByte()
             }
 
-            return if (arg3.toInt() >= 97 && arg3.toInt() <= 102) {
-                (arg3.toInt() - 87).toByte()
+            return if (arg3.code >= 97 && arg3.code <= 102) {
+                (arg3.code - 87).toByte()
             } else 0x00
 
         } else {
-            v0 = (arg3.toInt() - 48).toByte()
+            v0 = (arg3.code - 48).toByte()
         }
 
         return v0

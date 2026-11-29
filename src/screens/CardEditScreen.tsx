@@ -6,14 +6,15 @@ import {
   StyleSheet,
   TextInputProps,
   ViewStyle,
-  TextInputFocusEventData,
-  NativeSyntheticEvent,
+  TextInputFocusEvent,
+  TextInputBlurEvent,
   TouchableOpacityProps,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Shadow } from 'react-native-shadow-2';
-import { useMutation, useQuery, useQueryClient } from 'react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import styled from 'styled-components/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CardConv from '../modules/CardConv';
 import { RootStackParams } from '../../App';
@@ -43,22 +44,22 @@ const Container = styled.KeyboardAvoidingView`
   background-color: ${props => props.theme.colors.background};
 `;
 
-const FieldTitle = styled(Text)<{ focused: boolean }>`
+const FieldTitle = styled(Text)<{ $focused: boolean }>`
   font-size: 14px;
   font-weight: bold;
   color: ${props =>
-    props.focused
+    props.$focused
       ? props.theme.colors.primary
       : props.theme.colors.placeholder};
 `;
 
-const FieldBottomBorder = styled.View<{ focused: boolean }>`
+const FieldBottomBorder = styled.View<{ $focused: boolean }>`
   padding-top: 2px;
   background-color: ${props =>
-    props.focused
+    props.$focused
       ? props.theme.colors.primary
       : props.theme.colors.placeholder};
-  height: ${props => (props.focused ? 2 : 1)}px;
+  height: ${props => (props.$focused ? 2 : 1)}px;
 `;
 
 const StyledTextInput = styled.TextInput`
@@ -109,7 +110,7 @@ const TextField = (props: TextFieldProps) => {
 
   const [isFocused, setIsFocused] = useState<boolean>(false);
   const onFocusCallback = useCallback(
-    (event: NativeSyntheticEvent<TextInputFocusEventData>) => {
+    (event: TextInputFocusEvent) => {
       setIsFocused(true);
       onFocus?.(event);
     },
@@ -117,7 +118,7 @@ const TextField = (props: TextFieldProps) => {
   );
 
   const onBlurCallback = useCallback(
-    (event: NativeSyntheticEvent<TextInputFocusEventData>) => {
+    (event: TextInputBlurEvent) => {
       setIsFocused(false);
       onBlur?.(event);
     },
@@ -126,13 +127,13 @@ const TextField = (props: TextFieldProps) => {
 
   return (
     <View style={containerStyle}>
-      <FieldTitle focused={isFocused}>{title}</FieldTitle>
+      <FieldTitle $focused={isFocused}>{title}</FieldTitle>
       <StyledTextInput
         onFocus={onFocusCallback}
         onBlur={onBlurCallback}
         {...textInputProps}
       />
-      <FieldBottomBorder focused={isFocused} />
+      <FieldBottomBorder $focused={isFocused} />
     </View>
   );
 };
@@ -142,6 +143,7 @@ type CardEditScreenProps = NativeStackScreenProps<RootStackParams, 'Edit'>;
 
 const CardEditScreen = (props: CardAddScreenProps | CardEditScreenProps) => {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const initialData = props.route.params?.card ?? undefined;
 
   const [mode] = useState<'add' | 'edit'>(() => {
@@ -152,9 +154,10 @@ const CardEditScreen = (props: CardAddScreenProps | CardEditScreenProps) => {
   const [cardNumber, setCardNumber] = useState<string>(() => {
     return initialData?.sid ?? generateRandomCardNumber();
   });
-  const uid = useQuery(['uid', cardNumber], () =>
-    CardConv.convertSID(cardNumber),
-  );
+  const uid = useQuery({
+    queryKey: ['uid', cardNumber],
+    queryFn: () => CardConv.convertSID(cardNumber),
+  });
 
   const styledUid = useMemo(() => {
     if (!uid.isSuccess) {
@@ -176,28 +179,24 @@ const CardEditScreen = (props: CardAddScreenProps | CardEditScreenProps) => {
   }, []);
 
   const queryClient = useQueryClient();
-  const addMutation = useMutation(
-    (card: Card) => {
+  const addMutation = useMutation({
+    mutationFn: (card: Card) => {
       return addCard(card);
     },
-    {
-      onSuccess: async () => {
-        await queryClient.invalidateQueries('cards');
-        props.navigation.goBack();
-      },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['cards'] });
+      props.navigation.goBack();
     },
-  );
-  const editMutation = useMutation(
-    ({ index, card }: { index: number; card: Card }) => {
+  });
+  const editMutation = useMutation({
+    mutationFn: ({ index, card }: { index: number; card: Card }) => {
       return updateCard(index, card);
     },
-    {
-      onSuccess: async () => {
-        await queryClient.invalidateQueries('cards');
-        props.navigation.goBack();
-      },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['cards'] });
+      props.navigation.goBack();
     },
-  );
+  });
 
   const save = useCallback(() => {
     const card = {
@@ -222,7 +221,10 @@ const CardEditScreen = (props: CardAddScreenProps | CardEditScreenProps) => {
   return (
     <Container>
       <ScrollView
-        contentContainerStyle={styles.scrollView}
+        contentContainerStyle={[
+          styles.scrollView,
+          { paddingBottom: 16 + insets.bottom },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <CardView

@@ -6,8 +6,8 @@ import {
   FlatList,
   ActivityIndicator,
 } from 'react-native';
-import { useMutation, useQuery, useQueryClient } from 'react-query';
-import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FontAwesome5 } from '@react-native-vector-icons/fontawesome5/static';
 import { Shadow } from 'react-native-shadow-2';
 import {
   NativeStackNavigationProp,
@@ -15,6 +15,7 @@ import {
 } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import styled from 'styled-components/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Hcef from '../modules/Hcef';
 import CardView from '../components/Card';
@@ -43,7 +44,10 @@ const AddButton = styled.TouchableOpacity`
   height: 64px;
 `;
 
-const AddButtonIcon = styled(FontAwesome5).attrs({ name: 'plus' })`
+const AddButtonIcon = styled(FontAwesome5).attrs({
+  name: 'plus',
+  iconStyle: 'solid',
+})`
   color: ${props => props.theme.colors.primary};
   font-size: 24px;
 `;
@@ -59,6 +63,7 @@ const CardList = (props: { cards: Card[] }) => {
   const [enabledCardIndex, setEnabledCardIndex] = useState<number | null>(null);
 
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
 
   const toggleHcef = useCallback(
     async (index: number) => {
@@ -76,9 +81,10 @@ const CardList = (props: { cards: Card[] }) => {
   );
 
   const queryClient = useQueryClient();
-  const deleteMutation = useMutation((index: number) => removeCard(index), {
+  const deleteMutation = useMutation({
+    mutationFn: (index: number) => removeCard(index),
     onSuccess: () => {
-      queryClient.invalidateQueries('cards');
+      queryClient.invalidateQueries({ queryKey: ['cards'] });
     },
   });
 
@@ -119,7 +125,10 @@ const CardList = (props: { cards: Card[] }) => {
       <FlatList
         style={styles.cardList}
         data={cards}
-        contentContainerStyle={styles.cardListContainer}
+        contentContainerStyle={[
+          styles.cardListContainer,
+          { paddingBottom: insets.bottom },
+        ]}
         renderItem={card => (
           <CardView
             card={card.item}
@@ -152,6 +161,7 @@ type MainScreenProps = NativeStackScreenProps<RootStackParams, 'Main'>;
 
 const MainScreen = (props: MainScreenProps) => {
   const { navigation } = props;
+  const insets = useSafeAreaInsets();
 
   // check native hcef module
   useEffect(() => {
@@ -185,7 +195,7 @@ const MainScreen = (props: MainScreenProps) => {
   }, []);
 
   // load card list from async storage
-  const cardsQuery = useQuery<Card[]>('cards', getCards);
+  const cardsQuery = useQuery({ queryKey: ['cards'], queryFn: getCards });
 
   const goToAdd = useCallback(() => {
     navigation.navigate('Add');
@@ -198,7 +208,10 @@ const MainScreen = (props: MainScreenProps) => {
           <CardList cards={cardsQuery.data} />
 
           <Shadow
-            containerStyle={styles.addButtonContainer}
+            containerStyle={[
+              styles.addButtonContainer,
+              { bottom: 24 + insets.bottom },
+            ]}
             distance={4}
             offset={[0, 2]}
           >

@@ -1,8 +1,8 @@
 import React, { useMemo, useCallback } from 'react';
 import { StyleSheet, TextProps, TouchableOpacity, View } from 'react-native';
-import { useQuery } from 'react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Shadow } from 'react-native-shadow-2';
-import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
+import { FontAwesome5 } from '@react-native-vector-icons/fontawesome5/static';
 import Clipboard from '@react-native-clipboard/clipboard';
 import styled from 'styled-components/native';
 
@@ -42,7 +42,10 @@ const CardNumber = styled.Text`
   font-size: 14px;
 `;
 
-const CopyIcon = styled(FontAwesome5).attrs({ name: 'copy' })`
+const CopyIcon = styled(FontAwesome5).attrs({
+  name: 'copy',
+  iconStyle: 'regular',
+})`
   color: ${props => props.theme.colors.gray200};
   font-size: 10px;
   padding-left: 4px;
@@ -70,7 +73,10 @@ const CardView = (props: CardViewProps) => {
     onPressFromProps?.(index);
   }, [onPressFromProps, index]);
 
-  const uid = useQuery(['uid', card.sid], () => CardConv.convertSID(card.sid));
+  const uid = useQuery({
+    queryKey: ['uid', card.sid],
+    queryFn: () => CardConv.convertSID(card.sid),
+  });
 
   const styledUid = useMemo(() => {
     if (uid.isSuccess) {

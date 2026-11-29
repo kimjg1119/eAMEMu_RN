@@ -21,8 +21,8 @@ class A {
             throw RuntimeException("Invalid UID length")
         }
         return when {
-            arg11.toUpperCase().startsWith("E004") -> toKonamiID(arg11, 1.toByte())
-            arg11.toUpperCase().startsWith("0") -> toKonamiID(arg11, 2.toByte())
+            arg11.uppercase().startsWith("E004") -> toKonamiID(arg11, 1.toByte())
+            arg11.uppercase().startsWith("0") -> toKonamiID(arg11, 2.toByte())
             else -> throw RuntimeException("Invalid UID prefix")
         }
     }

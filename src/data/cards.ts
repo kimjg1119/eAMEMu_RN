@@ -10,7 +10,7 @@ const getCards: () => Promise<Card[]> = async () => {
 
   try {
     return JSON.parse(cardsJson) as Card[];
-  } catch (e) {
+  } catch {
     return [];
   }
 };

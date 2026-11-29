@@ -85,7 +85,7 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
             return ;
         }
 
-        if (!nfcFCardEmulation.enableService(getCurrentActivity(), componentName)) {
+        if (!nfcFCardEmulation.enableService(getReactApplicationContext().getCurrentActivity(), componentName)) {
             promise.reject("FAIL", "enableService returned false");
         }
 
@@ -99,7 +99,7 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
             promise.reject("NULL_ERROR", "nfcFCardEmulation or componentName is null");
         }
 
-        if (!nfcFCardEmulation.disableService(getCurrentActivity())) {
+        if (!nfcFCardEmulation.disableService(getReactApplicationContext().getCurrentActivity())) {
             promise.reject("FAIL", "disableService returned false");
         }
 
@@ -111,7 +111,7 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
     public void onHostResume() {
         if (nfcFCardEmulation != null && componentName != null && nowUsing) {
             Log.d("MainActivity onResume()", "enabled!");
-            nfcFCardEmulation.enableService(getCurrentActivity(), componentName);
+            nfcFCardEmulation.enableService(getReactApplicationContext().getCurrentActivity(), componentName);
         }
     }
 
@@ -120,7 +120,7 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
     public void onHostPause(){
         if(nfcFCardEmulation != null && componentName != null && nowUsing){
             Log.d("MainActivity onPause()", "disabled...");
-            nfcFCardEmulation.disableService(getCurrentActivity());
+            nfcFCardEmulation.disableService(getReactApplicationContext().getCurrentActivity());
         }
     }
 

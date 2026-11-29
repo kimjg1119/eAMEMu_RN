@@ -28,22 +28,26 @@ import java.util.Map;
 /**
  * Controls HCE-F emulation for the card the user turned on.
  *
- * The system can drop the foreground registration without telling the app (NFC turned off,
- * screen locked on Android 14+, another HCE-F app installed). So this module keeps the card the
- * user wants active in {@link #activeSid}, registers it again whenever it can, and reports every
- * change of that value to JS through the {@link #EVENT_ACTIVE_SID_CHANGED} event.
+ * The user's intent, the card number in {@link #activeSid}, is the only state this module keeps.
+ * The system registration cannot be queried and can be dropped without notice (screen off on
+ * Android 14+, NFC turned off, NFC-F services changing), so it is reconciled to the intent at
+ * every point the app can act: when the user toggles a card, on resume, and when NFC turns on.
+ * Every change of the intent is reported to JS through {@link #EVENT_ACTIVE_SID_CHANGED}.
+ *
+ * Reconciling never calls setNfcid2ForService with the value the system already has, because
+ * every successful call drops the current registration and the call fails while a reader is
+ * talking to the phone. The system code comes from res/xml/nfc_setting.xml and is never
+ * registered at runtime for the same reason.
  *
  * All state is read and written on the UI thread, where the lifecycle callbacks and broadcasts
  * also arrive.
  */
 public class HcefModule extends ReactContextBaseJavaModule implements LifecycleEventListener {
     private static final String TAG = "Hcef";
-    private static final String SYSTEM_CODE = "4000";
     static final String EVENT_ACTIVE_SID_CHANGED = "HcefActiveSidChanged";
 
     private final ComponentName componentName;
     private final boolean isHceFSupport;
-    private final boolean wasNfcEnabledAtStart;
 
     @Nullable
     private NfcFCardEmulation nfcFCardEmulation = null;
@@ -57,8 +61,8 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
         public void onReceive(Context context, Intent intent) {
             int state = intent.getIntExtra(NfcAdapter.EXTRA_ADAPTER_STATE, NfcAdapter.STATE_OFF);
             if (state == NfcAdapter.STATE_ON) {
-                // Turning NFC off clears the foreground registration, so register again.
-                reassertIfResumed();
+                // Turning NFC off clears the registration, so register the active card again.
+                reconcileIfResumed();
             }
         }
     };
@@ -68,9 +72,10 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
         componentName = new ComponentName(context, eAMEMuService.class);
         isHceFSupport = context.getPackageManager()
                 .hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION_NFCF);
-        wasNfcEnabledAtStart = isHceFSupport && ensureCardEmulation();
 
         if (isHceFSupport) {
+            // If the host is already resumed, this posts onHostResume, which also removes a
+            // registration left over from a crashed process or a JS reload.
             context.addLifecycleEventListener(this);
             ContextCompat.registerReceiver(
                     context,
@@ -89,7 +94,7 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
     public Map<String, Object> getConstants() {
         final Map<String, Object> constants = new HashMap<>();
         constants.put("support", isHceFSupport);
-        constants.put("enabled", wasNfcEnabledAtStart);
+        constants.put("enabled", isHceFSupport && isNfcOn());
         return constants;
     }
 
@@ -103,29 +108,30 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
         super.invalidate();
     }
 
-    /**
-     * Gets the NfcFCardEmulation instance and registers the system code. NFC may be off when the
-     * app starts, so this is retried until it succeeds.
-     */
-    private boolean ensureCardEmulation() {
-        if (nfcFCardEmulation != null) {
-            return true;
-        }
+    private boolean isNfcOn() {
+        NfcAdapter adapter = NfcAdapter.getDefaultAdapter(getReactApplicationContext());
+        return adapter != null && adapter.isEnabled();
+    }
 
-        NfcAdapter nfcAdapter = NfcAdapter.getDefaultAdapter(getReactApplicationContext());
-        if (nfcAdapter == null || !nfcAdapter.isEnabled()) {
-            return false;
+    /** Returns the card emulation instance, or null while NFC is off or unavailable. */
+    @Nullable
+    private NfcFCardEmulation getCardEmulation() {
+        if (!isHceFSupport || !isNfcOn()) {
+            return null;
         }
+        if (nfcFCardEmulation == null) {
+            NfcAdapter adapter = NfcAdapter.getDefaultAdapter(getReactApplicationContext());
+            nfcFCardEmulation = NfcFCardEmulation.getInstance(adapter);
+        }
+        return nfcFCardEmulation;
+    }
 
-        NfcFCardEmulation emulation = NfcFCardEmulation.getInstance(nfcAdapter);
-        if (emulation == null) {
-            return false;
+    @Nullable
+    private Activity getResumedActivity() {
+        if (getReactApplicationContext().getLifecycleState() != LifecycleState.RESUMED) {
+            return null;
         }
-        if (!emulation.registerSystemCodeForService(componentName, SYSTEM_CODE)) {
-            Log.w(TAG, "registerSystemCodeForService returned false");
-        }
-        nfcFCardEmulation = emulation;
-        return true;
+        return getReactApplicationContext().getCurrentActivity();
     }
 
     private void setActiveSid(@Nullable String sid) {
@@ -136,44 +142,55 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
         getReactApplicationContext().emitDeviceEvent(EVENT_ACTIVE_SID_CHANGED, sid);
     }
 
-    private boolean isHostResumed() {
-        return getReactApplicationContext().getLifecycleState() == LifecycleState.RESUMED;
+    /**
+     * Sets the NFCID2 only when the system has a different one. Returns false if the system
+     * refused, which happens while a reader is talking to the phone; nothing changes then.
+     */
+    private boolean applyNfcid2(NfcFCardEmulation emulation, String sid) {
+        return sid.equalsIgnoreCase(emulation.getNfcid2ForService(componentName))
+                || emulation.setNfcid2ForService(componentName, sid);
     }
 
-    /** Registers the card with the system. Returns false if the system refused it. */
-    private boolean register(Activity activity, String sid) {
-        try {
-            return nfcFCardEmulation.setNfcid2ForService(componentName, sid)
-                    && nfcFCardEmulation.enableService(activity, componentName);
-        } catch (RuntimeException e) {
-            Log.w(TAG, "registering the service failed", e);
-            return false;
-        }
-    }
-
-    private void unregister(Activity activity) {
+    private void disableQuietly(NfcFCardEmulation emulation, Activity activity) {
         try {
             // false only means nothing was registered any more, which is the goal anyway.
-            nfcFCardEmulation.disableService(activity);
+            emulation.disableService(activity);
         } catch (RuntimeException e) {
-            Log.w(TAG, "unregistering the service failed", e);
+            Log.w(TAG, "disableService failed", e);
         }
     }
 
     /**
-     * Registers the active card again while the app is in the foreground. If the system refuses,
-     * the card is turned off so the UI does not claim it is active.
+     * Makes the system registration match {@link #activeSid}. Returns false if the system refused
+     * to register the active card. While NFC is off there is nothing to register; the receiver
+     * reconciles again when NFC turns on.
      */
-    private void reassertIfResumed() {
-        if (activeSid == null || !isHostResumed()) {
+    private boolean reconcile(Activity activity) {
+        NfcFCardEmulation emulation = getCardEmulation();
+        if (emulation == null) {
+            return true;
+        }
+        if (activeSid == null) {
+            disableQuietly(emulation, activity);
+            return true;
+        }
+        try {
+            return applyNfcid2(emulation, activeSid)
+                    && emulation.enableService(activity, componentName);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "registering the active card failed", e);
+            return false;
+        }
+    }
+
+    /** Reconciles while the app is resumed, and turns the card off if the system refuses it. */
+    private void reconcileIfResumed() {
+        Activity activity = getResumedActivity();
+        if (activity == null) {
             return;
         }
-        Activity activity = getReactApplicationContext().getCurrentActivity();
-        if (activity == null || !ensureCardEmulation()) {
-            return;
-        }
-        if (!register(activity, activeSid)) {
-            Log.w(TAG, "re-registering the active card failed; turning it off");
+        if (!reconcile(activity)) {
+            Log.w(TAG, "the system refused the active card; turning it off");
             setActiveSid(null);
         }
     }
@@ -186,22 +203,33 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
     @ReactMethod
     public void enableService(String sid, Promise promise) {
         UiThreadUtil.runOnUiThread(() -> {
-            if (!ensureCardEmulation()) {
-                promise.reject("NFC_UNAVAILABLE", "NFC is off or HCE-F is not available");
-                return;
-            }
-            Activity activity = getReactApplicationContext().getCurrentActivity();
-            if (activity == null || !isHostResumed()) {
+            Activity activity = getResumedActivity();
+            if (activity == null) {
                 promise.reject("NOT_RESUMED", "The app is not in the foreground");
                 return;
             }
+            NfcFCardEmulation emulation = getCardEmulation();
+            if (emulation == null) {
+                promise.reject("NFC_OFF", "NFC is off or HCE-F is not available");
+                return;
+            }
 
-            if (!register(activity, sid)) {
-                // Changing the NFCID2 may already have dropped the previous card, so make sure
-                // nothing stays registered and report every card as off.
-                unregister(activity);
+            try {
+                if (!applyNfcid2(emulation, sid)) {
+                    // Nothing changed, so the previous card (if any) is still registered.
+                    promise.reject("BUSY", "The NFCID2 cannot be changed while a reader is active");
+                    return;
+                }
+                if (!emulation.enableService(activity, componentName)) {
+                    // Setting the NFCID2 has already dropped the previous card.
+                    setActiveSid(null);
+                    promise.reject("ENABLE_FAILED", "The system refused to enable HCE-F");
+                    return;
+                }
+            } catch (RuntimeException e) {
+                disableQuietly(emulation, activity);
                 setActiveSid(null);
-                promise.reject("ENABLE_FAILED", "The system refused to enable HCE-F");
+                promise.reject("ENABLE_FAILED", e);
                 return;
             }
             setActiveSid(sid);
@@ -212,26 +240,30 @@ public class HcefModule extends ReactContextBaseJavaModule implements LifecycleE
     @ReactMethod
     public void disableService(Promise promise) {
         UiThreadUtil.runOnUiThread(() -> {
-            Activity activity = getReactApplicationContext().getCurrentActivity();
-            if (nfcFCardEmulation != null && activity != null && isHostResumed()) {
-                unregister(activity);
-            }
-            // When the app is not resumed the system has already dropped the registration.
             setActiveSid(null);
+            // When the app is not resumed the system has already dropped the registration.
+            Activity activity = getResumedActivity();
+            NfcFCardEmulation emulation = getCardEmulation();
+            if (activity != null && emulation != null) {
+                disableQuietly(emulation, activity);
+            }
             promise.resolve(true);
         });
     }
 
     @Override
     public void onHostResume() {
-        reassertIfResumed();
+        reconcileIfResumed();
     }
 
     @Override
     public void onHostPause() {
+        // The intent stays. Unregistering here makes every resume register from scratch, which
+        // also repairs a registration the system kept but stopped routing.
         Activity activity = getReactApplicationContext().getCurrentActivity();
-        if (activeSid != null && nfcFCardEmulation != null && activity != null) {
-            unregister(activity);
+        NfcFCardEmulation emulation = getCardEmulation();
+        if (activeSid != null && activity != null && emulation != null) {
+            disableQuietly(emulation, activity);
         }
     }
 

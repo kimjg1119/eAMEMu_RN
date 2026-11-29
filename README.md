@@ -1,9 +1,11 @@
-# eAMEMu (React Native)
+# eAMEMu+ (React Native)
 HCE-F를 이용한 안드로이드용 e-amusement pass 에뮬레이션 앱
+
+[juchan1220/eAMEMu_RN](https://github.com/juchan1220/eAMEMu_RN)을 포크해 최신 안드로이드에 맞게 고친 버전입니다.
 
 ## 다운로드
 
-[여기](https://github.com/juchan1220/eAMEMu_RN/releases/latest)에서 다운로드할 수 있습니다.
+[여기](https://github.com/kimjg1119/eAMEMu_RN/releases/latest)에서 다운로드할 수 있습니다.
 
 ## 요구사항
 
@@ -14,6 +16,8 @@ HCE-F를 이용한 안드로이드용 e-amusement pass 에뮬레이션 앱
 대부분의 NFC 탑재 기기에서 HCE-F를 지원하지만, 일부 기기에서 NFC를 탑재했음에도 HCE-F를 지원하지 않는 경우가 있습니다. 이러한 기기의 경우, 앱 실행 시에 HCE-F 미지원 메시지가 표시됩니다.
 
 ## 이전 버전을 사용하던 경우
+
+3.2.0 버전부터 원본 eAMEMu와 패키지 이름이 달라 eAMEMu+라는 별도의 앱으로 설치됩니다. 원본 앱과 함께 설치할 수 있으며, 원본 앱에 등록한 카드는 옮겨지지 않습니다.
 
 3.0.0 버전부터 패키지 이름을 변경하여 기존 버전과 별도의 앱으로 설치가 되며, 데이터 역시 인계되지 않습니다. 이용에 참고 부탁드립니다.
 

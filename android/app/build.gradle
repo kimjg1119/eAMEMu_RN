@@ -90,11 +90,11 @@ android {
 
     namespace "dev.nulldori.eamemu"
     defaultConfig {
-        applicationId "dev.nulldori.eamemu"
+        applicationId "io.github.kimjg1119.eamemu"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 311
-        versionName "3.1.1"
+        versionCode 320
+        versionName "3.2.0"
     }
     signingConfigs {
         debug {
